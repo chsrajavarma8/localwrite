@@ -51,6 +51,14 @@ def _fallback(new_text: str, reason: str) -> ReplaceResult:
     )
 
 
+def _restore_quietly(snap: clipboard.ClipboardSnapshot | None) -> None:
+    if snap is not None:
+        try:
+            clipboard.restore(snap)
+        except clipboard.ClipboardError:
+            pass
+
+
 def replace_selection(
     target: WindowTarget,
     original_text: str,
@@ -80,17 +88,20 @@ def replace_selection(
             snap = clipboard.snapshot() if restore_clipboard else None
         except clipboard.ClipboardError:
             snap = None
+        # Every fallback below puts the corrected text on the clipboard for the user to paste, so the
+        # old clipboard must be restored *before* it (and snap cleared), never afterwards in `finally`.
         try:
             if verify:
                 current = copy_current_selection(copy_timeout_ms)
                 if current is None or _normalize(current) != _normalize(original_text):
                     log.debug("Replace aborted: selection changed")
-                    if snap is not None:
-                        clipboard.restore(snap)
-                        snap = None
+                    _restore_quietly(snap)
+                    snap = None
                     return _fallback(new_text, "The selected text changed since the correction was requested, so it "
                                                "wasn't replaced automatically.")
             if foreground_root() != target.hwnd:
+                _restore_quietly(snap)
+                snap = None
                 return _fallback(new_text, "Another window became active.")
             clipboard.set_text(new_text, transient=True)
             our_seq = clipboard.sequence_number()
@@ -104,11 +115,9 @@ def replace_selection(
             return ReplaceResult(ReplaceOutcome.FAILED, f"Clipboard error: {exc}")
         except OSError as exc:
             log.warning("Paste input failed: %s", exc)
+            _restore_quietly(snap)
+            snap = None
             return _fallback(new_text, f"Couldn't send the paste command to {target.app_label}.")
         finally:
-            if snap is not None:
-                try:
-                    clipboard.restore(snap)
-                except clipboard.ClipboardError:
-                    pass
+            _restore_quietly(snap)
     return ReplaceResult(ReplaceOutcome.REPLACED, f"Replaced the text in {target.app_label}.")
