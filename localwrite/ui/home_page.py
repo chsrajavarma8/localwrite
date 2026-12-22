@@ -65,7 +65,7 @@ def _greeting() -> str:
 
 
 class HomePage(QWidget):
-    def __init__(self, controller: "AppController", open_assistant) -> None:
+    def __init__(self, controller: AppController, open_assistant) -> None:
         super().__init__()
         self.c = controller
         self.setObjectName("Page")
@@ -132,8 +132,8 @@ class HomePage(QWidget):
         nl = QVBoxLayout(self.no_models)
         nl.setContentsMargins(18, 14, 18, 14)
         nl.setSpacing(8)
-        nt = QLabel(f"<b>No AI model installed yet.</b> Install the recommended model by running this command "
-                    f"in a terminal (optional, about 1.9 GB):")
+        nt = QLabel("<b>No AI model installed yet.</b> Install the recommended model by running this command "
+                    "in a terminal (optional, about 1.9 GB):")
         nt.setWordWrap(True)
         nt.setStyleSheet("background: transparent;")
         nl.addWidget(nt)
@@ -159,6 +159,26 @@ class HomePage(QWidget):
         ul.addWidget(get_it)
         ul.addWidget(dismiss)
         lay.addWidget(self.update_notice)
+
+        # ---------------- LocalWrite update notice (only with online update checks turned on)
+        self.app_update_notice = QFrame()
+        self.app_update_notice.setObjectName("NoticeInfo")
+        al = QHBoxLayout(self.app_update_notice)
+        al.setContentsMargins(16, 12, 16, 12)
+        al.setSpacing(12)
+        al.addWidget(icon_label("refresh", p.accent, 20))
+        self.app_update_text = QLabel()
+        self.app_update_text.setWordWrap(True)
+        self.app_update_text.setStyleSheet("background: transparent;")
+        al.addWidget(self.app_update_text, 1)
+        get_app = QPushButton("Download")
+        get_app.setToolTip("Open the LocalWrite release page")
+        get_app.clicked.connect(self._open_app_release_page)
+        dismiss_app = set_variant(QPushButton("Dismiss"), "ghost")
+        dismiss_app.clicked.connect(self.c.dismiss_app_update)
+        al.addWidget(get_app)
+        al.addWidget(dismiss_app)
+        lay.addWidget(self.app_update_notice)
 
         # ---------------- status cards
         grid = ResponsiveGrid(min_col=250, max_cols=3)
@@ -316,6 +336,14 @@ class HomePage(QWidget):
         upd = self.c.ollama_update
         show_update = bool(upd) and st.state == "ok" and upd.latest != s.dismissed_ollama_update
         self.update_notice.setVisible(show_update)
+        app_upd = self.c.app_update
+        show_app_update = bool(app_upd) and app_upd.latest != s.dismissed_app_update
+        self.app_update_notice.setVisible(show_app_update)
+        if show_app_update:
+            self.app_update_text.setText(
+                f"<b>LocalWrite {app_upd.latest} is available</b> (you have {app_upd.installed}). Download "
+                "LocalWrite-Setup.exe and run it - your settings are kept."
+            )
         if show_update:
             self.update_text.setText(
                 f"<b>Ollama {upd.latest} is available</b> (you have {upd.installed}). Update it from the Ollama "
@@ -400,6 +428,12 @@ class HomePage(QWidget):
         import webbrowser
 
         webbrowser.open(DOWNLOAD_PAGE)
+
+    def _open_app_release_page(self) -> None:
+        import webbrowser
+
+        if self.c.app_update:
+            webbrowser.open(self.c.app_update.url)
 
     def _test_connection(self) -> None:
         self.test_btn.setEnabled(False)

@@ -40,10 +40,6 @@ class ClipboardError(Exception):
 class ClipboardSnapshot:
     formats: list[tuple[int, bytes]] = field(default_factory=list)
 
-    @property
-    def is_empty(self) -> bool:
-        return not self.formats
-
 
 def _format_name(fmt: int) -> str:
     if fmt < 0xC000:

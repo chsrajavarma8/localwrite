@@ -18,6 +18,8 @@ from localwrite.core.cancel import CancelToken
 from localwrite.core.correction_engine import CorrectionEngine, CorrectionResult
 from localwrite.core.diff import change_count, compute_diff
 from localwrite.core.errors import AI_ERROR, report_ai_error
+from localwrite import __version__
+from localwrite.core.app_updates import AppUpdate, check_app_update
 from localwrite.core.ollama_updates import UpdateInfo, check_for_update
 from localwrite.core.modes import MODES
 from localwrite.core.ollama_client import (
@@ -79,6 +81,8 @@ class AppController(QObject):
         self.busy = False
         self.ollama_status = OllamaStatus()
         self.ollama_update: UpdateInfo | None = None
+        self.app_update: AppUpdate | None = None
+        self._app_update_checked = 0.0
         self._update_checked: tuple[str, bool, float] | None = None  # (version, online, when)
         self.hotkey_errors: dict[str, str | None] = {}
         self._suspend_count = 0
@@ -126,6 +130,7 @@ class AppController(QObject):
         self._startup_initial_sync()
         self.realtime.set_enabled(self.settings.realtime_enabled and self.settings.assistant_enabled)
         self.refresh_ollama()
+        self.check_app_update()
         self._status_timer.start()
         if self._force_setup or not self.settings.first_run_complete:
             self.show_main_window()
@@ -154,6 +159,7 @@ class AppController(QObject):
 
     def _periodic(self) -> None:
         self.refresh_ollama(quiet=True)
+        self.check_app_update()
 
     # ================================================================== helpers
     def apply_theme(self) -> None:
@@ -201,6 +207,7 @@ class AppController(QObject):
                             error=True)
         if new.check_ollama_updates_online != old.check_ollama_updates_online:
             self.check_ollama_update(force=True)
+            self.check_app_update(force=True)
         if (new.realtime_enabled, new.assistant_enabled) != (old.realtime_enabled, old.assistant_enabled):
             self.realtime.set_enabled(new.realtime_enabled and new.assistant_enabled)
         if new.ollama_url != old.ollama_url:
@@ -267,6 +274,34 @@ class AppController(QObject):
     def dismiss_ollama_update(self) -> None:
         if self.ollama_update:
             self.apply_settings(self.settings.copy(dismissed_ollama_update=self.ollama_update.latest))
+
+    # ================================================================== LocalWrite updates
+    def check_app_update(self, force: bool = False) -> None:
+        """Ask GitHub for a newer LocalWrite release - only if the user opted in to online checks."""
+        if not self.settings.check_ollama_updates_online:
+            if self.app_update is not None:
+                self.app_update = None
+                self.status_changed.emit()
+            return
+        now = time.monotonic()
+        if not force and self._app_update_checked and now - self._app_update_checked < 6 * 3600:
+            return
+        self._app_update_checked = now
+
+        def done(info) -> None:
+            if not self.settings.check_ollama_updates_online:
+                info = None
+            if info != self.app_update:
+                self.app_update = info
+                self.status_changed.emit()
+
+        run_background(self.invoker, lambda: check_app_update(__version__), done,
+                       lambda _exc: None, name="LocalWriteAppUpdateCheck")
+
+    def dismiss_app_update(self) -> None:
+        if self.app_update:
+            self.apply_settings(self.settings.copy(dismissed_app_update=self.app_update.latest))
+            self.status_changed.emit()
 
     def set_enabled(self, enabled: bool) -> None:
         if enabled == self.settings.assistant_enabled:
@@ -535,7 +570,7 @@ class AppController(QObject):
                 else:
                     self.popup.end_busy()
                     self.popup.accept_btn.setEnabled(False)
-                    self.popup.show_info("✔ " + rr.message, "ok")
+                    self.popup.show_info("✓ " + rr.message, "ok")
             else:
                 self.popup.end_busy()
                 self.popup.accept_btn.setEnabled(False)
@@ -555,7 +590,7 @@ class AppController(QObject):
         sess = self._session
         if sess and sess.result:
             if self.copy_text(sess.result.corrected):
-                self.popup.show_info("✔ Copied - paste it anywhere with Ctrl+V.", "ok")
+                self.popup.show_info("✓ Copied - paste it anywhere with Ctrl+V.", "ok")
 
     def copy_text(self, text: str) -> bool:
         try:
@@ -676,7 +711,7 @@ class AppController(QObject):
 
         def ok(res) -> None:
             version, models = res
-            done(True, f"Connected to Ollama {version} · {len(models)} model(s) installed")
+            done(True, f"Connected to Ollama {version} · {len(models)} model{'s' if len(models) != 1 else ''} installed")
 
         def bad(exc) -> None:
             done(False, report_ai_error(exc, "connection test"))
@@ -689,7 +724,7 @@ class AppController(QObject):
             if st.state == "ok":
                 model = self.settings.model or "no model selected"
                 self.notify("Ollama is running",
-                            f"Version {st.version} \u00b7 {len(st.models)} model(s) \u00b7 using {model}", force=True)
+                            f"Version {st.version} \u00b7 {len(st.models)} model{'s' if len(st.models) != 1 else ''} \u00b7 using {model}", force=True)
             else:
                 self.notify("LocalWrite", AI_ERROR, error=True)
 

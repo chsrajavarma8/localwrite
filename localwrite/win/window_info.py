@@ -123,12 +123,6 @@ def target_for_window(hwnd: int) -> WindowTarget:
     )
 
 
-def cursor_position() -> tuple[int, int]:
-    pt = wintypes.POINT()
-    w.GetCursorPos(ctypes.byref(pt))
-    return int(pt.x), int(pt.y)
-
-
 def is_window_alive(target: WindowTarget) -> bool:
     if not w.IsWindow(target.hwnd):
         return False

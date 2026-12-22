@@ -4,10 +4,10 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtCore import QEvent, QObject
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
-    QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
+    QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit, QPlainTextEdit,
     QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -41,7 +41,7 @@ def _from_qt(seq: QKeySequence) -> str:
 class _HotkeyFocusFilter(QObject):
     """Pause global hotkeys while a shortcut field is focused so the combination can be recorded."""
 
-    def __init__(self, controller: "AppController") -> None:
+    def __init__(self, controller: AppController) -> None:
         super().__init__()
         self.c = controller
 
@@ -129,7 +129,7 @@ def _toggle() -> ToggleSwitch:
 
 
 class SettingsPage(QWidget):
-    def __init__(self, controller: "AppController") -> None:
+    def __init__(self, controller: AppController) -> None:
         super().__init__()
         self.c = controller
         self.setObjectName("Page")
@@ -155,7 +155,7 @@ class SettingsPage(QWidget):
         lay.addWidget(sub)
 
         # ---------------- AI engine
-        s = Section("Local AI engine", "server", "LocalWrite uses Ollama on this computer. Nothing is sent online.")
+        s = Section("Local AI engine", "server", "LocalWrite uses Ollama on this computer. Your text is never sent online.")
         url_box = QWidget()
         ub = QHBoxLayout(url_box)
         ub.setContentsMargins(0, 0, 0, 0)
@@ -212,7 +212,7 @@ class SettingsPage(QWidget):
         s.add(SettingRow("Response timeout", "Give up if the model takes longer than this.", self.timeout,
                          control_width=CONTROL_W))
         self.keep_alive = QLineEdit()
-        s.add(SettingRow("Keep model loaded", "How long Ollama keeps the model in memory after use, e.g. 15m, 1h, 0.",
+        s.add(SettingRow("Keep model loaded", "How long Ollama keeps the model in memory after use. For example: 15m, 1h, or 0 to unload it right away.",
                          self.keep_alive, control_width=CONTROL_W))
         self.context = QComboBox()
         for n in (2048, 4096, 8192, 16384, 32768):
@@ -220,14 +220,15 @@ class SettingsPage(QWidget):
         s.add(SettingRow("Context window", "Larger handles longer text in one pass but uses more memory.",
                          self.context, control_width=CONTROL_W))
         self.update_status = muted_label(small=True)
-        s.add(SettingRow("Ollama updates", "LocalWrite never updates Ollama itself. Update it from the Ollama icon "
-                                           "in the system tray or with the official installer.", self.update_status,
+        s.add(SettingRow("Updates", "LocalWrite never installs updates itself. Update Ollama from its tray icon "
+                                    "or official installer, and LocalWrite with the latest LocalWrite-Setup.exe.",
+                         self.update_status,
                          control_width=CONTROL_W))
         self.check_online = _toggle()
-        s.add(SettingRow("Check online for Ollama updates (optional)",
-                         "Off by default. Asks GitHub for the latest Ollama version number. Nothing about you or "
-                         "your writing is sent. Without it, LocalWrite still notices updates Ollama has announced "
-                         "on this PC.", self.check_online))
+        s.add(SettingRow("Check online for updates (optional)",
+                         "Off by default. Asks GitHub for the latest Ollama and LocalWrite version numbers. Nothing "
+                         "about you or your writing is sent. Without it, LocalWrite still notices Ollama updates "
+                         "that Ollama has announced on this PC.", self.check_online))
         lay.addWidget(s)
 
         # ---------------- Writing
@@ -238,7 +239,7 @@ class SettingsPage(QWidget):
         s.add(SettingRow("Default correction mode", "Used by the general shortcut.", self.default_mode,
                          control_width=CONTROL_W))
         self.custom_instruction = QPlainTextEdit()
-        self.custom_instruction.setPlaceholderText("e.g. Rewrite as a friendly reply to a customer")
+        self.custom_instruction.setPlaceholderText("For example: Rewrite this as a friendly reply to a customer")
         self.custom_instruction.setFixedHeight(72)
         s.add(SettingRow("Custom instructions", "Used by the Custom Instructions mode.", self.custom_instruction,
                          stacked=True))
@@ -447,7 +448,7 @@ class SettingsPage(QWidget):
         if any(errors.values()):
             self._status("Saved. Some shortcuts are used by another app - choose different ones.", p.warning)
         else:
-            self._status("✔ Settings saved", p.success)
+            self._status("✓ Settings saved", p.success)
         self._update_url_warning()
 
     def _status(self, text: str, color: str) -> None:
@@ -475,11 +476,14 @@ class SettingsPage(QWidget):
         st = self.c.ollama_status
         upd = self.c.ollama_update
         if st.state != "ok":
-            text = "Unknown until Ollama is connected"
+            text = "Ollama: unknown until Ollama is connected"
         elif upd:
             text = f"Ollama {upd.latest} is available (you have {upd.installed})"
         else:
-            text = f"No update found (you have {st.version})"
+            text = f"Ollama: no update found (you have {st.version})"
+        app_upd = self.c.app_update
+        if app_upd:
+            text += f"\nLocalWrite {app_upd.latest} is available (you have {app_upd.installed})"
         self.update_status.setText(text)
 
     def _update_url_warning(self) -> None:
@@ -502,7 +506,7 @@ class SettingsPage(QWidget):
         def done(ok: bool, message: str) -> None:
             self.test_conn_btn.setEnabled(True)
             p = theme.current()
-            self._row_status(self.url_status, ("✔ " if ok else "") + message, p.success if ok else p.danger)
+            self._row_status(self.url_status, ("✓ " if ok else "") + message, p.success if ok else p.danger)
 
         self.c.test_connection(self.url.text(), done)
 
@@ -515,6 +519,6 @@ class SettingsPage(QWidget):
             self.test_model_btn.setEnabled(True)
             self.model_spinner.stop()
             p = theme.current()
-            self._row_status(self.model_status, ("✔ " if ok else "") + message, p.success if ok else p.danger)
+            self._row_status(self.model_status, ("✓ " if ok else "") + message, p.success if ok else p.danger)
 
         self.c.test_model(self.model.currentText().strip(), done, url=self.url.text())

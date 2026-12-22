@@ -70,7 +70,7 @@ class DiffView(QTextBrowser):
 class _Grip(QSizeGrip):
     """Size grip that tells the popup the user has taken control of its size."""
 
-    def __init__(self, popup: "CorrectionPopup") -> None:
+    def __init__(self, popup: CorrectionPopup) -> None:
         super().__init__(popup)
         self._popup = popup
         self.setToolTip("Drag to resize")

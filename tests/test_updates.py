@@ -31,3 +31,62 @@ def test_online_check_is_opt_in(tmp_path, monkeypatch):
 
 def test_missing_ollama_folder_is_fine(tmp_path):
     assert u.latest_from_local_logs(tmp_path / "nope") is None
+
+
+class FakeResponse:
+    def __init__(self, status, payload):
+        self.status_code = status
+        self._payload = payload
+
+    def json(self):
+        if isinstance(self._payload, Exception):
+            raise self._payload
+        return self._payload
+
+
+def fake_get(monkeypatch, response, seen=None):
+    import requests
+
+    def get(self, url, timeout=None, headers=None):
+        if seen is not None:
+            seen.append((url, headers))
+        if isinstance(response, Exception):
+            raise response
+        return response
+    monkeypatch.setattr(requests.Session, "get", get)
+
+
+def test_github_release_lookup_sends_no_user_data(monkeypatch):
+    seen = []
+    fake_get(monkeypatch, FakeResponse(200, {"tag_name": "v1.2.3"}), seen)
+    assert u.latest_github_release("https://api.github.com/repos/x/y/releases/latest") == "1.2.3"
+    (url, headers), = seen
+    assert url == "https://api.github.com/repos/x/y/releases/latest"
+    assert headers["User-Agent"] == "LocalWrite-update-check"
+    assert set(headers) == {"Accept", "User-Agent"}
+
+
+def test_github_release_lookup_failures_are_ignored(monkeypatch):
+    import requests
+
+    api = "https://api.github.com/repos/x/y/releases/latest"
+    for response in (FakeResponse(404, {}), FakeResponse(200, ValueError("bad json")), FakeResponse(200, []),
+                     FakeResponse(200, {"tag_name": "nightly"}), FakeResponse(200, {"tag_name": "v2.0", "draft": True}),
+                     FakeResponse(200, {"tag_name": "v2.0", "prerelease": True}),
+                     requests.ConnectionError("offline")):
+        fake_get(monkeypatch, response)
+        assert u.latest_github_release(api) is None
+
+
+def test_localwrite_update_check(monkeypatch):
+    from localwrite import __repo__, __version__
+    from localwrite.core import app_updates as a
+
+    seen = []
+    fake_get(monkeypatch, FakeResponse(200, {"tag_name": "v99.0.0"}), seen)
+    info = a.check_app_update(__version__)
+    assert info == a.AppUpdate(__version__, "99.0.0")
+    assert info.url == f"https://github.com/{__repo__}/releases/latest"
+    assert seen[0][0] == f"https://api.github.com/repos/{__repo__}/releases/latest"
+    fake_get(monkeypatch, FakeResponse(200, {"tag_name": f"v{__version__}"}))
+    assert a.check_app_update(__version__) is None

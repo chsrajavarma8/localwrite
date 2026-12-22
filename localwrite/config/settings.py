@@ -98,10 +98,11 @@ class Settings:
     # Ollama update notice: the local check is always on (offline); the online check is opt-in.
     check_ollama_updates_online: bool = False
     dismissed_ollama_update: str = ""
+    dismissed_app_update: str = ""
     # Internal
     first_run_complete: bool = False
 
-    def validated(self) -> "Settings":
+    def validated(self) -> Settings:
         """Return a copy with every field coerced into its legal range."""
         s = Settings(**asdict(self))
         s.ollama_url = (str(s.ollama_url or "").strip() or DEFAULT_OLLAMA_URL).rstrip("/")
@@ -129,6 +130,7 @@ class Settings:
         s.clipboard_restore_delay_ms = _clamp_int(s.clipboard_restore_delay_ms, 100, 5000, 600)
         s.copy_timeout_ms = _clamp_int(s.copy_timeout_ms, 200, 5000, 900)
         s.dismissed_ollama_update = str(s.dismissed_ollama_update or "")[:32]
+        s.dismissed_app_update = str(s.dismissed_app_update or "")[:32]
         if isinstance(s.realtime_excluded_apps, (list, tuple)):
             s.realtime_excluded_apps = sorted(
                 {str(a).strip().lower() for a in s.realtime_excluded_apps if str(a).strip()}
@@ -143,7 +145,7 @@ class Settings:
         host = (urlparse(self.ollama_url).hostname or "").lower()
         return host in {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
 
-    def copy(self, **changes: Any) -> "Settings":
+    def copy(self, **changes: Any) -> Settings:
         data = asdict(self)
         data.update(changes)
         return Settings(**data).validated()

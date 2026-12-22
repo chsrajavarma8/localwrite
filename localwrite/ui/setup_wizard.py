@@ -5,6 +5,7 @@ and confirms.
 """
 from __future__ import annotations
 
+import html
 import importlib
 import sys
 import webbrowser
@@ -21,7 +22,7 @@ from localwrite.core.cancel import CancelToken
 from localwrite.core.correction_engine import CorrectionEngine
 from localwrite.core.errors import report_ai_error
 from localwrite.core.ollama_client import (
-    OLLAMA_DOWNLOAD_URL, OllamaClient, OllamaError, find_ollama_executable, iter_recommended_models, start_ollama,
+    OLLAMA_DOWNLOAD_URL, OllamaClient, find_ollama_executable, iter_recommended_models, start_ollama,
 )
 from localwrite.ui import theme
 from localwrite.ui.icons import app_icon
@@ -35,11 +36,11 @@ TEST_SENTENCE = "i has went to the store yesterday and buyed three apple"
 
 
 def _ok(text: str) -> str:
-    return f'<span style="color:{theme.current().success}">✔</span> {text}'
+    return f'<span style="color:{theme.current().success}">✓</span> {html.escape(text)}'
 
 
 def _bad(text: str) -> str:
-    return f'<span style="color:{theme.current().danger}">✖</span> {text}'
+    return f'<span style="color:{theme.current().danger}">✗</span> {html.escape(text)}'
 
 
 class WelcomePage(QWizardPage):
@@ -58,17 +59,17 @@ class WelcomePage(QWizardPage):
             "<p>This wizard checks your setup and helps you pick a model. It will never install or download "
             "anything without asking you first.</p>"
         ))
-        for l in self.findChildren(QLabel):
-            l.setWordWrap(True)
+        for label in self.findChildren(QLabel):
+            label.setWordWrap(True)
         lay.addStretch(1)
 
 
 class EnvironmentPage(QWizardPage):
-    def __init__(self, wizard: "SetupWizard") -> None:
+    def __init__(self, wizard: SetupWizard) -> None:
         super().__init__()
         self.wiz = wizard
         self.setTitle("Check your system")
-        self.setSubTitle("LocalWrite needs a few Python libraries and a running Ollama server.")
+        self.setSubTitle("LocalWrite needs Windows and a running Ollama server.")
         lay = QVBoxLayout(self)
         self.checks = QLabel()
         self.checks.setTextFormat(Qt.TextFormat.RichText)
@@ -107,22 +108,24 @@ class EnvironmentPage(QWizardPage):
 
     def run_checks(self) -> None:
         lines = []
-        py_ok = sys.version_info >= (3, 11)
-        lines.append((_ok if py_ok else _bad)(f"Python {sys.version.split()[0]}" + ("" if py_ok else " (3.11+ required)")))
-        for mod, label in (("PySide6", "PySide6 (user interface)"), ("requests", "requests (Ollama API)"),
-                           ("json", "Python standard library")):
-            try:
-                importlib.import_module(mod)
-                lines.append(_ok(label))
-            except ImportError:
-                lines.append(_bad(f"{label} missing - run install.bat"))
+        if not getattr(sys, "frozen", False):
+            # Running from source: also check the Python environment that install.bat sets up.
+            py_ok = sys.version_info >= (3, 11)
+            lines.append((_ok if py_ok else _bad)(f"Python {sys.version.split()[0]}"
+                                                  + ("" if py_ok else " (3.11 or newer is required)")))
+            for mod, label in (("PySide6", "PySide6 (user interface)"), ("requests", "requests (Ollama connection)")):
+                try:
+                    importlib.import_module(mod)
+                    lines.append(_ok(label))
+                except ImportError:
+                    lines.append(_bad(f"{label} is missing - run install.bat"))
         lines.append((_ok if sys.platform == "win32" else _bad)("Windows"))
         exe = find_ollama_executable()
         self._exe = exe
         lines.append(_ok(f"Ollama installed ({exe})") if exe else
                      _bad("Ollama was not found on this computer"))
         self._base_lines = lines
-        self.checks.setText("<br>".join(lines + ["… Checking the Ollama server"]))
+        self.checks.setText("<br>".join(lines + ["Checking the Ollama server..."]))
         self.spinner.start()
         self.recheck.setEnabled(False)
         self._server_ok = False
@@ -175,7 +178,7 @@ class EnvironmentPage(QWizardPage):
 
 
 class ModelPage(QWizardPage):
-    def __init__(self, wizard: "SetupWizard") -> None:
+    def __init__(self, wizard: SetupWizard) -> None:
         super().__init__()
         self.wiz = wizard
         self.setTitle("Choose a model")
@@ -238,7 +241,7 @@ class ModelPage(QWizardPage):
                     row = i
             if usable:
                 self.list.setCurrentRow(row)
-                self.note.setText(f"{len(usable)} model(s) installed.")
+                self.note.setText(f"{len(usable)} model{'s' if len(usable) != 1 else ''} installed.")
             else:
                 self.note.setText(f"No models are installed yet. Download one below - {RECOMMENDED_MODEL} "
                                   "is recommended (about 1.9 GB).")
@@ -283,12 +286,12 @@ class ModelPage(QWizardPage):
 
         def finished(_r) -> None:
             self._end_pull()
-            self.progress_label.setText(f"✔ {name} downloaded.")
+            self.progress_label.setText(f"✓ {name} downloaded.")
             self.load_models(select=name)
 
         def failed(exc) -> None:
             self._end_pull()
-            self.progress_label.setText(f"✖ {getattr(exc, 'title', exc)} {getattr(exc, 'detail', '')}")
+            self.progress_label.setText(f"✗ {getattr(exc, 'title', exc)} {getattr(exc, 'detail', '')}")
 
         url = self.wiz.url
         run_background(invoker, lambda: OllamaClient(url).pull_model(name, progress, token), finished, failed)
@@ -302,7 +305,7 @@ class ModelPage(QWizardPage):
 
 
 class TestPage(QWizardPage):
-    def __init__(self, wizard: "SetupWizard") -> None:
+    def __init__(self, wizard: SetupWizard) -> None:
         super().__init__()
         self.wiz = wizard
         self.setTitle("Test a correction")
@@ -339,7 +342,7 @@ class TestPage(QWizardPage):
         model = self.wiz.model_page.selected()
         self.run_btn.setEnabled(False)
         self.spinner.start()
-        self.result.setText(f"Asking <b>{model}</b>...")
+        self.result.setText(f"Asking <b>{html.escape(model)}</b>...")
         s = self.wiz.c.settings
         url = self.wiz.url
 
@@ -353,7 +356,7 @@ class TestPage(QWizardPage):
             self.spinner.stop()
             self.run_btn.setEnabled(True)
             self._passed = bool(res.corrected.strip())
-            self.result.setText(_ok(f"Works! ({res.elapsed:.1f}s)") + f"<br><br><b>{res.corrected}</b>")
+            self.result.setText(_ok(f"Works! ({res.elapsed:.1f}s)") + f"<br><br><b>{html.escape(res.corrected)}</b>")
             self.completeChanged.emit()
 
         def failed(exc) -> None:
@@ -366,7 +369,7 @@ class TestPage(QWizardPage):
 
 
 class FinishPage(QWizardPage):
-    def __init__(self, wizard: "SetupWizard") -> None:
+    def __init__(self, wizard: SetupWizard) -> None:
         super().__init__()
         self.wiz = wizard
         self.setTitle("You're all set")
@@ -388,7 +391,7 @@ class FinishPage(QWizardPage):
 
 
 class SetupWizard(QWizard):
-    def __init__(self, controller: "AppController") -> None:
+    def __init__(self, controller: AppController) -> None:
         super().__init__()
         self.c = controller
         self.url = controller.settings.ollama_url

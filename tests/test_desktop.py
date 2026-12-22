@@ -17,7 +17,7 @@ from localwrite.win import clipboard, keyboard_sim
 from localwrite.win import winapi as w
 from localwrite.win.hotkeys import HotkeyManager
 from localwrite.win.text_capture import CaptureError, capture_selection
-from localwrite.win.text_fields import focused_text_field, read_field_text
+from localwrite.win.text_fields import read_field_text
 from localwrite.win.text_replace import ReplaceOutcome, replace_selection
 from localwrite.win.window_info import WindowTarget, focus_window, foreground_root, get_foreground_target
 

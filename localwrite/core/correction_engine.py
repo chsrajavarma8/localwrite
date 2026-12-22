@@ -5,7 +5,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass
-from typing import Callable
+from collections.abc import Callable
 
 from localwrite.core.cancel import CancelToken
 from localwrite.core.modes import get_mode
@@ -67,7 +67,7 @@ def task_instruction(mode_key: str, custom_instruction: str = "") -> str:
         if not instr:
             raise CustomInstructionRequired(
                 "Custom instructions are empty",
-                "Type what you want done with the text (e.g. 'Make it sound more confident').",
+                "Type what you want done with the text. For example: Make it sound more confident.",
             )
         return f"Apply these instructions from the user: {instr}"
     return mode.instruction

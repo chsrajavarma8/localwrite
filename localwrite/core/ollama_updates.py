@@ -77,18 +77,29 @@ def latest_from_local_logs(log_dir: Path | None = None) -> str | None:
     return best
 
 
-def latest_from_github(timeout: float = 5.0) -> str | None:
-    """Latest release tag from GitHub. Sends no user data; returns None on any failure."""
+def latest_github_release(api_url: str, timeout: float = 5.0) -> str | None:
+    """Version number of the latest release at a GitHub releases/latest API URL.
+
+    Sends no user data (only a generic User-Agent); returns None on any failure.
+    """
     try:
         with requests.Session() as s:
-            r = s.get(RELEASES_API, timeout=timeout,
+            r = s.get(api_url, timeout=timeout,
                       headers={"Accept": "application/vnd.github+json", "User-Agent": "LocalWrite-update-check"})
         if r.status_code != 200:
             return None
-        tag = str(r.json().get("tag_name") or "")
+        data = r.json()
+        if not isinstance(data, dict) or data.get("draft") or data.get("prerelease"):
+            return None
+        tag = str(data.get("tag_name") or "")
         return tag.lstrip("vV") if parse_version(tag) else None
     except (requests.RequestException, ValueError):
         return None
+
+
+def latest_from_github(timeout: float = 5.0) -> str | None:
+    """Latest Ollama release version from GitHub, or None."""
+    return latest_github_release(RELEASES_API, timeout)
 
 
 def check_for_update(installed: str, online: bool = False, log_dir: Path | None = None) -> UpdateInfo | None:

@@ -42,7 +42,7 @@ VERSION_INFO = VSVersionInfo(
 a = Analysis(
     [str(ROOT / "launch.pyw")],
     pathex=[str(ROOT)],
-    datas=[(str(ROOT / "resources"), "resources")],
+    datas=[],  # icons are drawn in code; resources/ is only needed for the .exe icon at build time
     hiddenimports=["PySide6.QtNetwork"],
     excludes=EXCLUDES,
     noarchive=False,

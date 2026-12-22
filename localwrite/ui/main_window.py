@@ -33,7 +33,7 @@ _ALIASES = {"dashboard": "home", "help": "about"}
 class MainWindow(QMainWindow):
     PAGES = tuple(key for key, _l, _i in NAV)
 
-    def __init__(self, controller: "AppController") -> None:
+    def __init__(self, controller: AppController) -> None:
         super().__init__()
         self.c = controller
         self.setWindowTitle("LocalWrite")
@@ -41,7 +41,6 @@ class MainWindow(QMainWindow):
         self.resize(1120, 780)
         self.setMinimumSize(820, 580)
         self._tray_hint_shown = False
-        p = theme.current()
 
         central = QWidget()
         root = QHBoxLayout(central)

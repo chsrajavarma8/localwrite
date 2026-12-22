@@ -1,0 +1,9 @@
+# Tool configuration only. Dependencies live in requirements.txt / requirements-dev.txt.
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["build", "dist", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP"]
+ignore = ["E501"]  # long UI strings read better unwrapped

@@ -16,7 +16,7 @@ Select text in any app (Chrome, Edge, WhatsApp, Telegram, Discord, Word, Notepad
   - No correction history and no database.
   - Text is read only when you press a shortcut, and there's no keyboard hook.
   - Requests go only to your Ollama server; system proxies are ignored.
-  - Logs never contain your text.
+  - Logs never contain your text. Even error reports leave out exception messages, which could quote it.
   - Temporary clipboard copies are hidden from Win+V history and cloud sync.
 - **Light design.** A minimal white interface with Home, Writing Assistant, Settings and About pages, a light tray menu and a first-run setup guide.
 
@@ -100,7 +100,7 @@ Change any shortcut in **Settings › Keyboard shortcuts**. If another program a
 | Keyboard shortcuts | Enable/disable global shortcuts, record new combinations |
 | Correction popup | Position (near cursor, mouse, center, corners), close after replacing |
 | Clipboard & replacement | Restore clipboard, verify the selection before replacing, timing options |
-| Local AI engine (updates) | Ollama update status; optional online update check (off by default) |
+| Local AI engine (updates) | Ollama and LocalWrite update status; optional online update check (off by default) |
 | Windows integration | Start with Windows (off by default), start in tray, minimize to tray, keep running when closed, notifications |
 | Privacy | Real-time spelling assistance (optional, off by default), apps it must never read |
 
@@ -112,12 +112,12 @@ Every screen reports a failed AI request the same way: a short **AI error** mess
 
 There are no long explanations or raw server responses. Common causes are listed under Troubleshooting below and on the About page.
 
-### Ollama update notice
+### Update notices
 
-LocalWrite never updates Ollama. When a newer Ollama is available, a small dismissible notice appears on the Home page, and the status is shown in Settings. You can update Ollama from its tray icon or with the official installer.
+LocalWrite never downloads or installs updates itself. When a newer Ollama or LocalWrite is available, a small dismissible notice appears on the Home page, and the status is shown in Settings.
 
-- **Offline check:** this always happens. It reads the update message Ollama's own updater writes to `%LOCALAPPDATA%\Ollama\app.log`.
-- **Online check:** this is optional and off by default. It asks GitHub for the latest Ollama version number and sends nothing about you or your writing. Without internet access, LocalWrite works normally.
+- **Ollama, offline check:** this always happens. It reads the update message Ollama's own updater writes to `%LOCALAPPDATA%\Ollama\app.log`. Update Ollama from its tray icon or with the official installer.
+- **Online check (Ollama and LocalWrite):** this is optional and off by default (**Settings › Local AI engine › Check online for updates**). It asks GitHub for the latest version numbers and sends nothing about you or your writing. For a LocalWrite update, the notice links to the release page: download `LocalWrite-Setup.exe` and run it; your settings are kept. Without internet access, LocalWrite works normally.
 
 ### Real-time spelling assistance (optional)
 
@@ -170,14 +170,17 @@ localwrite/
   main.py                 entry point, single-instance guard
   app_controller.py       orchestration: hotkey → capture → AI → popup → replace (no persistence)
   realtime.py             optional real-time spelling assistant
-  paths.py                data/resource paths, legacy-history purge
+  paths.py                data and log folders, legacy-history purge
   config/settings.py      typed, validated settings (JSON)
   core/
     modes.py              writing modes + instructions
     correction_engine.py  prompts, output cleaning, long-text chunking
     ollama_client.py      streaming Ollama client, errors, model download (on request)
+    ollama_updates.py     Ollama update detection (local log; optional GitHub check)
+    app_updates.py        optional LocalWrite update check (GitHub releases)
     diff.py               word-level diff → highlighted rich text
-    cancel.py, logging_setup.py
+    cancel.py
+    logging_setup.py      rotating log file; exception messages are never written
   win/
     hotkeys.py            RegisterHotKey thread (no keyboard hook)
     clipboard.py          full clipboard snapshot/restore, private copies
@@ -203,7 +206,11 @@ set LOCALWRITE_OLLAMA_TESTS=1
 .venv\Scripts\python -m pytest tests\test_desktop.py tests\test_e2e_app.py
 ```
 
-The desktop tests drive real windows, the keyboard and the clipboard, so don't type while they run. Your clipboard is restored afterwards.
+The desktop tests drive real windows, the keyboard and the clipboard, so don't type while they run, and close any running LocalWrite first (it owns the same shortcuts). Your clipboard is restored afterwards.
+
+Lint with [ruff](https://docs.astral.sh/ruff/) (configured in `pyproject.toml`): `ruff check .`
+
+See [CHANGELOG.md](CHANGELOG.md) for the release history.
 
 ## Known limitations
 

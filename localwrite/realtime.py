@@ -60,7 +60,7 @@ class SuggestionBadge(QWidget):
 
 
 class RealtimeAssistant(QObject):
-    def __init__(self, controller: "AppController") -> None:
+    def __init__(self, controller: AppController) -> None:
         super().__init__()
         self.c = controller
         self.timer = QTimer(self)
@@ -70,7 +70,6 @@ class RealtimeAssistant(QObject):
         self.badge.clicked.connect(self._open)
         self._field_hwnd = 0
         self._last_text: str | None = None
-        self._stable_ticks = 0
         self._checked_text: str | None = None
         self._inflight: CancelToken | None = None
         self._suggestion: tuple[TextField, str, str] | None = None
@@ -88,7 +87,6 @@ class RealtimeAssistant(QObject):
         self._suggestion = None
         self._last_text = None
         self._checked_text = None
-        self._stable_ticks = 0
         if self._inflight:
             self._inflight.cancel()
             self._inflight = None
@@ -112,12 +110,10 @@ class RealtimeAssistant(QObject):
             # The user is typing: wait for a pause and drop stale suggestions.
             self._field_hwnd = field.hwnd
             self._last_text = text
-            self._stable_ticks = 0
             if self._suggestion and self._suggestion[1] != text:
                 self._suggestion = None
                 self.badge.hide()
             return
-        self._stable_ticks += 1
         if self._suggestion and self._suggestion[1] == text:
             self.badge.show_for(field, self._count)
             return

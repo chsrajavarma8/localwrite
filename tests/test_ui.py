@@ -325,3 +325,35 @@ def test_icons_render(app, tmp_path):
     out = tmp_path / "a.ico"
     write_ico(str(out))
     assert out.read_bytes()[:4] == b"\x00\x00\x01\x00"
+
+
+def test_localwrite_update_check_is_opt_in(app, controller, monkeypatch):
+    from localwrite import app_controller as ac
+
+    calls = []
+    monkeypatch.setattr(ac, "check_app_update", lambda installed: calls.append(installed))
+    assert not controller.settings.check_ollama_updates_online
+    controller.check_app_update(force=True)
+    pump(app, 0.2)
+    assert calls == []  # off by default: no network request at all
+
+
+def test_localwrite_update_notice(app, controller, monkeypatch):
+    from localwrite import app_controller as ac
+    from localwrite.core.app_updates import AppUpdate
+
+    home = controller.main_window.pages["home"]
+    assert home.app_update_notice.isHidden()
+    monkeypatch.setattr(ac, "check_app_update", lambda installed: AppUpdate(installed, "99.0.0"))
+    controller.apply_settings(controller.settings.copy(check_ollama_updates_online=True))
+    assert pump(app, 3, until=lambda: controller.app_update is not None)
+    assert not home.app_update_notice.isHidden()
+    assert "LocalWrite 99.0.0 is available" in home.app_update_text.text()
+    settings_page = controller.main_window.pages["settings"]
+    assert "LocalWrite 99.0.0 is available" in settings_page.update_status.text()
+    controller.dismiss_app_update()
+    assert controller.settings.dismissed_app_update == "99.0.0"
+    assert home.app_update_notice.isHidden()
+    # Turning online checks off clears the notice state entirely.
+    controller.apply_settings(controller.settings.copy(check_ollama_updates_online=False, dismissed_app_update=""))
+    assert controller.app_update is None

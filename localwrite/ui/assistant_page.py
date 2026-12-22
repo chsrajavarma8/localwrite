@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 
 class AssistantPage(QWidget):
-    def __init__(self, controller: "AppController") -> None:
+    def __init__(self, controller: AppController) -> None:
         super().__init__()
         self.c = controller
         self.setObjectName("Page")
@@ -77,7 +77,7 @@ class AssistantPage(QWidget):
         self.mode_desc = muted_label(small=True)
         card.body.addWidget(self.mode_desc)
         self.custom = QLineEdit()
-        self.custom.setPlaceholderText("Describe what to do, e.g. 'Make it a polite reply to a customer'")
+        self.custom.setPlaceholderText("Describe what to do. For example: Make it a polite reply to a customer")
         card.body.addWidget(self.custom)
 
         self.editor = QPlainTextEdit()
@@ -278,7 +278,7 @@ class AssistantPage(QWidget):
 
     def _copy(self) -> None:
         if self._result and self.c.copy_text(self._result.corrected):
-            self.copied.setText("✔ Copied")
+            self.copied.setText("✓ Copied")
 
     def _use(self) -> None:
         if self._result:

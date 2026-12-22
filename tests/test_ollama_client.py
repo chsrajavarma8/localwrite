@@ -18,7 +18,7 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"  # real Ollama streams with chunked transfer encoding
 
     def _chunk(self, data: bytes):
-        self.wfile.write(("%X" % len(data)).encode() + CRLF + data + CRLF)
+        self.wfile.write(f"{len(data):X}".encode() + CRLF + data + CRLF)
         self.wfile.flush()
 
     def log_message(self, *a):

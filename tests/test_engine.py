@@ -5,7 +5,7 @@ from localwrite.core.correction_engine import (
     CorrectionEngine, CustomInstructionRequired, build_messages, clean_output, split_into_chunks,
 )
 from localwrite.core.modes import MODES
-from localwrite.core.ollama_client import EmptyResponseError
+from localwrite.core.ollama_client import EmptyResponseError, OllamaError
 
 
 def test_every_mode_builds_messages():
@@ -89,7 +89,7 @@ def test_engine_uses_strict_temperature_and_streams():
 
 def test_engine_rejects_empty_and_long():
     eng = CorrectionEngine(FakeClient(), "m")
-    with pytest.raises(Exception):
+    with pytest.raises(OllamaError, match="Nothing to correct"):
         eng.correct("   ", "grammar")
-    with pytest.raises(Exception):
+    with pytest.raises(OllamaError):
         eng.correct("a" * 30000, "grammar")

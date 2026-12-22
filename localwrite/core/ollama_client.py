@@ -18,7 +18,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable
+from collections.abc import Callable, Iterable
 
 import requests
 
@@ -355,10 +355,9 @@ class OllamaClient:
 
 # ---------------------------------------------------------------------- install detection
 def find_ollama_executable() -> Path | None:
+    """Locate the installed Ollama. The official install folders are checked before PATH, and a
+    PATH match must be an absolute path, so an ``ollama.exe`` in the current folder is never used."""
     candidates: list[Path] = []
-    which = shutil.which("ollama")
-    if which:
-        candidates.append(Path(which))
     local = os.environ.get("LOCALAPPDATA")
     if local:
         candidates.append(Path(local) / "Programs" / "Ollama" / "ollama.exe")
@@ -366,6 +365,9 @@ def find_ollama_executable() -> Path | None:
         base = os.environ.get(env)
         if base:
             candidates.append(Path(base) / "Ollama" / "ollama.exe")
+    which = shutil.which("ollama")
+    if which and Path(which).is_absolute() and Path(which).resolve().parent != Path.cwd().resolve():
+        candidates.append(Path(which))
     for c in candidates:
         if c.is_file():
             return c

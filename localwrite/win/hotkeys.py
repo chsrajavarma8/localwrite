@@ -12,7 +12,7 @@ import logging
 import queue
 import threading
 from concurrent.futures import Future
-from typing import Callable
+from collections.abc import Callable
 
 from localwrite.win import winapi as w
 
@@ -128,7 +128,7 @@ class HotkeyManager:
 
     def __init__(self, callback: Callable[[str], None]) -> None:
         self._callback = callback
-        self._commands: "queue.Queue[tuple[str, tuple, Future]]" = queue.Queue()
+        self._commands: queue.Queue[tuple[str, tuple, Future]] = queue.Queue()
         self._thread: threading.Thread | None = None
         self._thread_id = 0
         self._ready = threading.Event()
@@ -169,9 +169,6 @@ class HotkeyManager:
 
     def resume(self) -> dict[str, str | None]:
         return self._call("resume")
-
-    def registered(self) -> dict[str, str]:
-        return dict(self._combo)
 
     # ---------------------------------------------------------------- thread side
     def _call(self, name: str, *args):

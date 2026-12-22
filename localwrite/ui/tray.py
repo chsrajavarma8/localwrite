@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 class TrayIcon:
-    def __init__(self, controller: "AppController") -> None:
+    def __init__(self, controller: AppController) -> None:
         self.c = controller
         self.icon = QSystemTrayIcon(app_icon())
         self.icon.setToolTip("LocalWrite")

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
-from localwrite import __version__
+from localwrite import __releases_url__, __version__
 from localwrite.ui import theme
 from localwrite.ui.icons import app_icon
 from localwrite.ui.widgets import Card, icon_label, muted_label
@@ -25,7 +25,7 @@ def _rich(html: str) -> QLabel:
 
 
 class AboutPage(QWidget):
-    def __init__(self, controller: "AppController") -> None:
+    def __init__(self, controller: AppController) -> None:
         super().__init__()
         self.c = controller
         self.setObjectName("Page")
@@ -54,7 +54,11 @@ class AboutPage(QWidget):
         t.setObjectName("PageTitle")
         sub = QLabel("A private AI writing assistant for Windows, powered by Ollama.")
         sub.setObjectName("PageSubtitle")
-        ver = muted_label(f"Version {__version__} · runs 100% on this computer", small=True)
+        ver = muted_label(small=True)
+        ver.setTextFormat(Qt.TextFormat.RichText)
+        ver.setOpenExternalLinks(True)
+        ver.setText(f"Version {__version__} · runs 100% on this computer · "
+                    f"<a style='color:#2f6bff; text-decoration:none' href='{__releases_url__}'>Releases</a>")
         names.addWidget(t)
         names.addWidget(sub)
         names.addWidget(ver)
@@ -73,6 +77,7 @@ class AboutPage(QWidget):
             "No keystroke recording. Text is read only when you press a shortcut.",
             "Temporary clipboard copies are hidden from Windows clipboard history and cloud sync.",
             "Logs contain technical events only, never your writing.",
+            "Online update checks are off by default and never include anything about you or your writing.",
         ):
             row = QHBoxLayout()
             row.setSpacing(10)
@@ -86,7 +91,7 @@ class AboutPage(QWidget):
         tr = Card("Troubleshooting", "info")
         tr.body.addWidget(_rich(
             "<p><b>“AI error”</b><br>The local AI didn't answer. Make sure Ollama is running (start it from the "
-            "Start menu or run <code>ollama serve</code>) and that the selected model is installed, then press "
+            "Start menu or run <b>ollama serve</b>) and that the selected model is installed, then press "
             "Retry. A lighter model helps if requests time out. Download Ollama free from "
             "<a style='color:#2f6bff; text-decoration:none' href='https://ollama.com/download/windows'>ollama.com/download/windows</a>.</p>"
             "<p><b>“No text selected”</b><br>Highlight the text first. For slow apps, increase "
@@ -98,7 +103,7 @@ class AboutPage(QWidget):
             "Run LocalWrite as administrator too, or use Copy.</p>"
             "<p><b>A shortcut doesn't work</b><br>Another app may already use it. Choose another one in "
             "Settings.</p>"
-            "<p><b>Corrections are slow</b><br>Try a lighter model such as <code>qwen2.5:3b</code>. The first "
+            "<p><b>Corrections are slow</b><br>Try a lighter model such as <b>qwen2.5:3b</b>. The first "
             "request after starting takes longer while the model loads.</p>"
         ))
         lay.addWidget(tr)

@@ -51,12 +51,8 @@ def log_dir() -> Path:
 
 
 def project_root() -> Path:
-    """Root folder containing resources (handles PyInstaller one-file bundles)."""
+    """The project folder when running from source, or the PyInstaller bundle folder."""
     bundle = getattr(sys, "_MEIPASS", None)
     if bundle:
         return Path(bundle)
     return Path(__file__).resolve().parent.parent
-
-
-def resource_path(*parts: str) -> Path:
-    return project_root().joinpath("resources", *parts)
