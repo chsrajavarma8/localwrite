@@ -49,7 +49,7 @@ The change applies to the very next correction, with no restart, and is remember
 2. Download **`LocalWrite-Setup.exe`** from the [latest release](https://github.com/chsrajavarma8/localwrite/releases/latest) and run it.
 3. Start **LocalWrite** from the Start Menu.
 
-The installer needs no admin rights: it installs for your user into `%LOCALAPPDATA%\Programs\LocalWrite`, with an option to install for all users. It adds a Start Menu shortcut and an optional desktop shortcut, and appears in **Settings › Apps** for uninstalling. Running a newer `LocalWrite-Setup.exe` upgrades in place and keeps your settings. Uninstalling closes LocalWrite and removes its *Start with Windows* entry.
+The installer needs no admin rights: it installs for your Windows user only, into `%LOCALAPPDATA%\Programs\LocalWrite`. It adds a Start Menu shortcut and an optional desktop shortcut, and appears in **Settings › Apps** for uninstalling. Running a newer `LocalWrite-Setup.exe` upgrades in place and keeps your settings. Uninstalling closes LocalWrite and removes its *Start with Windows* entry.
 
 The installer is not code-signed, so Windows SmartScreen may show "Windows protected your PC" (click *More info › Run anyway*).
 

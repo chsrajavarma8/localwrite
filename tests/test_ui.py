@@ -155,12 +155,72 @@ def test_assistant_page_correct_and_cancel(app, controller, monkeypatch):
     assert page.editor.toPlainText() == ""
 
 
+def fake_refresh(controller, models):
+    """Replace the background Ollama status check with one that 'finds' ``models``."""
+    from localwrite import app_controller as ac
+
+    calls = []
+
+    def refresh(url=None, quiet=False, then=None):
+        calls.append(url)
+        controller.ollama_status = ac.OllamaStatus("ok", "0.99.0", list(models))
+        if models and (url is None or url == controller.settings.ollama_url):
+            controller.auto_select_model(models)
+        if then:
+            then()
+    controller.refresh_ollama = refresh
+    return calls
+
+
 def test_missing_model_shows_friendly_error(app, controller):
+    from localwrite import app_controller as ac
+
+    controller.ollama_status = ac.OllamaStatus("ok", "0.99.0", [])
+    calls = fake_refresh(controller, [])
     controller.apply_settings(controller.settings.copy(model=""))
     controller.start_session("teh", "spelling", None, "clipboard", anchor=QPoint(10, 10))
     pump(app, 0.1)
+    assert len(calls) == 1  # asked Ollama once before giving up
     assert controller.popup.error_panel.isVisible()
     assert controller.popup.error_title.text() == "AI error"
+
+
+def test_missing_model_is_picked_from_ollama_on_shortcut(app, controller, monkeypatch):
+    """Ollama installed (or a model pulled) after setup: the shortcut finds the model instead of 'AI error'."""
+    from localwrite import app_controller as ac
+    from localwrite.core.ollama_client import ModelInfo
+
+    controller.ollama_status = ac.OllamaStatus("error", "", [])
+    fake_refresh(controller, [ModelInfo("qwen2.5:3b")])
+    monkeypatch.setattr(controller, "make_engine", lambda *a, **k: FakeEngine())
+    controller.apply_settings(controller.settings.copy(model=""))
+    controller.start_session("I has a apple.", "grammar", None, "clipboard", anchor=QPoint(10, 10))
+    assert pump(app, 3, until=lambda: controller.popup.accept_btn.isEnabled() or controller.popup.copy_btn.isEnabled())
+    assert not controller.popup.error_panel.isVisible()
+    assert controller.settings.model == "qwen2.5:3b"
+    assert SettingsStore(controller.store.path).load().model == "qwen2.5:3b"  # remembered for next launch
+
+
+def test_auto_select_model_prefers_recommended_and_skips_embeddings(controller):
+    from localwrite.core.ollama_client import ModelInfo
+
+    controller.apply_settings(controller.settings.copy(model=""))
+    assert not controller.auto_select_model([ModelInfo("nomic-embed-text")])
+    assert controller.settings.model == ""
+    assert controller.auto_select_model([ModelInfo("nomic-embed-text"), ModelInfo("mistral:7b"),
+                                         ModelInfo("llama3.2:3b"), ModelInfo("qwen2.5:3b")])
+    assert controller.settings.model == "qwen2.5:3b"
+    controller.apply_settings(controller.settings.copy(model=""))
+    assert controller.auto_select_model([ModelInfo("nomic-embed-text"), ModelInfo("mistral:7b")])
+    assert controller.settings.model == "mistral:7b"
+
+
+def test_auto_select_model_keeps_the_users_choice(controller):
+    from localwrite.core.ollama_client import ModelInfo
+
+    controller.apply_settings(controller.settings.copy(model="llama3.2:3b"))
+    assert controller.auto_select_model([ModelInfo("qwen2.5:3b")])
+    assert controller.settings.model == "llama3.2:3b"
 
 
 def test_engine_failure_shows_only_ai_error(app, controller, monkeypatch):

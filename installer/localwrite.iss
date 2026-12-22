@@ -1,8 +1,8 @@
 ; Inno Setup script for LocalWrite.  Build with:  build_installer.bat
 ; Produces dist\LocalWrite-Setup.exe from the PyInstaller output in dist\LocalWrite.
 ;
-; Installs per user by default (no admin rights needed), into
-; %LOCALAPPDATA%\Programs\LocalWrite. Users can choose "for all users" if they are an admin.
+; Installs for the current user only (no admin rights, no "all users" choice), into
+; %LOCALAPPDATA%\Programs\LocalWrite.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -27,7 +27,6 @@ DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0

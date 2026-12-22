@@ -21,7 +21,7 @@ from localwrite.core.errors import AI_ERROR, report_ai_error
 from localwrite.core.ollama_updates import UpdateInfo, check_for_update
 from localwrite.core.modes import MODES
 from localwrite.core.ollama_client import (
-    OllamaCancelledError, OllamaClient, OllamaConnectionError, OllamaError,
+    OllamaCancelledError, OllamaClient, OllamaConnectionError, OllamaError, iter_recommended_models,
 )
 from localwrite.realtime import RealtimeAssistant
 from localwrite.ui import theme
@@ -61,6 +61,7 @@ class Session:
     cancel: CancelToken | None = None
     result: CorrectionResult | None = None
     select_all: bool = False
+    model_lookup_done: bool = False  # already asked Ollama for a model once in this session
 
 
 class AppController(QObject):
@@ -283,6 +284,24 @@ class AppController(QObject):
         if name and name != self.settings.model:
             self.apply_settings(self.settings.copy(model=name))
 
+    def auto_select_model(self, models: list | None = None) -> bool:
+        """If no model is selected yet, pick an installed one (recommended models first).
+
+        Covers installing Ollama or pulling a model after LocalWrite was first set up,
+        which would otherwise leave every correction failing with "no model selected".
+        Returns True if a model is selected afterwards.
+        """
+        if self.settings.model:
+            return True
+        names = [m.name for m in (self.ollama_status.models if models is None else models)
+                 if not m.is_embedding_model]
+        if not names:
+            return False
+        choice = next((rec for rec, _ in iter_recommended_models() if rec in names), names[0])
+        self.set_model(choice)
+        log.info("No model was selected; using installed model %s", choice)
+        return True
+
     def set_realtime_enabled(self, enabled: bool) -> None:
         if enabled != self.settings.realtime_enabled:
             self.apply_settings(self.settings.copy(realtime_enabled=enabled))
@@ -416,9 +435,16 @@ class AppController(QObject):
 
     def _run_correction(self, sess: Session, temperature_boost: float = 0.0) -> None:
         s = self.settings
-        if not s.model:
+        if not s.model and not self.auto_select_model():
+            if not sess.model_lookup_done:
+                # Ollama may have been installed (or a model pulled) since the last status check: ask now.
+                sess.model_lookup_done = True
+                self.popup.show_loading(sess.original, "Looking for an AI model...")
+                self.refresh_ollama(quiet=True, then=lambda: self._session is sess and self._run_correction(sess))
+                return
             self.popup.show_error(report_ai_error(None, "no model selected"))
             return
+        s = self.settings
         if sess.cancel:
             sess.cancel.cancel()
         token = CancelToken()
@@ -599,6 +625,7 @@ class AppController(QObject):
     def playground_correct(self, text: str, mode: str, on_progress, on_done,
                            custom_instruction: str = "") -> CancelToken | None:
         """Correct text typed in the Writing Assistant. Returns a token to cancel the request."""
+        self.auto_select_model()
         engine = self.make_engine()
         if not engine.model:
             on_done(None, OllamaError(report_ai_error(None, "no model selected")))
@@ -681,6 +708,8 @@ class AppController(QObject):
         def ok(res) -> None:
             version, models = res
             self.ollama_status = OllamaStatus("ok", version, models)
+            if url is None or url == self.settings.ollama_url:
+                self.auto_select_model(models)
             self.status_changed.emit()
             self.check_ollama_update()
             if then:
