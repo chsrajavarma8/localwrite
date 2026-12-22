@@ -46,7 +46,7 @@ The change applies to the very next correction, with no restart, and is remember
 ## Install and launch
 
 1. Install Ollama from https://ollama.com/download/windows and pull a model.
-2. Double-click **`install.bat`** (add `/desktop` for a desktop shortcut). It creates a private `.venv`, installs PySide6 and requests, adds a Start Menu shortcut, and checks Ollama.
+2. Double-click **`install.bat`** (add `/desktop` for a desktop shortcut). It creates a private `.venv`, installs PySide6-Essentials (only the Qt parts LocalWrite uses) and requests, adds a Start Menu shortcut, and checks Ollama.
 3. Start **LocalWrite** from the Start Menu, or double-click **`run.bat`**.
 4. On first launch the setup guide:
    - checks Python and Ollama;

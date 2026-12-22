@@ -51,7 +51,7 @@ $venvPy = "$Root\.venv\Scripts\python.exe"
 $venvPyw = "$Root\.venv\Scripts\pythonw.exe"
 Write-Ok "OK"
 
-Write-Step "Installing dependencies (PySide6, requests)"
+Write-Step "Installing dependencies (PySide6-Essentials, requests)"
 & $venvPy -m pip install --upgrade pip --quiet
 $req = if ($Dev) { "requirements-dev.txt" } else { "requirements.txt" }
 & $venvPy -m pip install -r "$Root\$req" --quiet
