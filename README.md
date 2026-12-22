@@ -43,7 +43,17 @@ Install one with `ollama pull qwen2.5:3b`. LocalWrite never downloads models unl
 
 The change applies to the very next correction, with no restart, and is remembered for the next launch. `llama3.2:3b` and every other installed model stay available in the same list. The server address (default `http://localhost:11434`) can be changed in **Settings › Local AI engine**.
 
-## Install and launch
+## Install with LocalWrite-Setup.exe (recommended)
+
+1. Install Ollama from https://ollama.com/download/windows and pull a model (`ollama pull qwen2.5:3b`).
+2. Download **`LocalWrite-Setup.exe`** from the [latest release](https://github.com/chsrajavarma8/localwrite/releases/latest) and run it.
+3. Start **LocalWrite** from the Start Menu.
+
+The installer needs no admin rights: it installs for your user into `%LOCALAPPDATA%\Programs\LocalWrite`, with an option to install for all users. It adds a Start Menu shortcut and an optional desktop shortcut, and appears in **Settings › Apps** for uninstalling. Running a newer `LocalWrite-Setup.exe` upgrades in place and keeps your settings. Uninstalling closes LocalWrite and removes its *Start with Windows* entry.
+
+The installer is not code-signed, so Windows SmartScreen may show "Windows protected your PC" (click *More info › Run anyway*).
+
+## Install and launch from source
 
 1. Install Ollama from https://ollama.com/download/windows and pull a model.
 2. Double-click **`install.bat`** (add `/desktop` for a desktop shortcut). It creates a private `.venv`, installs PySide6-Essentials (only the Qt parts LocalWrite uses) and requests, adds a Start Menu shortcut, and checks Ollama.
@@ -132,6 +142,14 @@ The spec bundles only the current code and resources, and it excludes `sqlite3`,
 
 **The executable is not code-signed.** Windows SmartScreen may show "Windows protected your PC" (click *More info › Run anyway*), and **Smart App Control may block it completely**. If that happens, keep using `run.bat`, or sign the executable with a code-signing certificate. Users still need Ollama installed. Build and test the executable on Windows.
 
+## Build the installer (LocalWrite-Setup.exe)
+
+```bat
+build_installer.bat
+```
+
+This runs `build_exe.bat` for a fresh build, then packs `dist\LocalWrite` with [Inno Setup 6](https://jrsoftware.org/isdl.php) (`winget install JRSoftware.InnoSetup`) using `installer\localwrite.iss`. The result is `dist\LocalWrite-Setup.exe`. The version comes from `localwrite/__init__.py`.
+
 ## Troubleshooting
 
 | Problem | Fix |
@@ -173,6 +191,7 @@ localwrite/
     home_page.py, assistant_page.py, settings_page.py, about_page.py, main_window.py
     tray.py, setup_wizard.py, invoker.py
 tests/                    unit, UI, privacy, desktop and end-to-end tests
+installer/localwrite.iss  Inno Setup script for LocalWrite-Setup.exe
 ```
 
 ## Tests
